@@ -1,10 +1,16 @@
-<domain type='kvm'>
+<domain type='{{ domain_type | d("kvm") }}'>
   <name>{{ frontend_vm_name | d(frontend) }}</name>
   <title>{{ frontend_vm_name | d(frontend) }}</title>
 
   <memory unit='KiB'>{{ memory_KiB }}</memory>
   <vcpu placement='static'>{{ vcpu_static }}</vcpu>
+{% if (domain_type | d('kvm')) == 'kvm' %}
   <cpu mode='host-passthrough' check='none' migratable='on'/>
+{% else %}
+  <cpu mode='custom' match='exact' check='none'>
+    <model fallback='allow'>Nehalem</model>
+  </cpu>
+{% endif %}
 
   <resource>
     <partition>/machine</partition>
@@ -106,7 +112,7 @@
     {% for ctx in context_networks %}
     {% set idx = loop.index %}
     <interface type='bridge'>
-      <mac address='{{ ctx.mac | d("02:01:%02x:%02x:%02x:%02x" | format(*(ctx.ip.split(".") | map("int")))) }}'/>
+      <mac address='{{ ctx.mac | d(context_mac_format | format(*(ctx.ip.split(".") | map("int")))) }}'/>
       <source bridge='{{ ctx.bridge | d(infra_bridge) }}'/>
       <target dev='{{ ctx.target_dev | d(frontend_vm_name) }}-{{ idx }}'/>
       <model type='{{ ctx.model_type | d('virtio') }}'/>
@@ -131,5 +137,12 @@
       <model type='cirrus' vram='16384' heads='1' primary='yes'/>
       <alias name='video0'/>
     </video>
+
+    <serial type='pty'>
+      <target port='0'/>
+    </serial>
+    <console type='pty'>
+      <target type='serial' port='0'/>
+    </console>
   </devices>
 </domain>
